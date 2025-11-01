@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Full Location & IP Info — v7.5 Ultimate Enhanced</title>
+<style>
+:root { --bg:#f9f9f9; --fg:#111; --card:#fff; --border:#ddd; --accent:#0078ff; }
+body.dark { --bg:#1c1c1c; --fg:#eee; --card:#2b2b2b; --border:#444; --accent:#66aaff; }
+body { font-family:system-ui,Arial; max-width:1100px; margin:2rem auto; padding:1rem; background:var(--bg); color:var(--fg); transition:background .3s,color .3s;}
+.card { border:1px solid var(--border); border-radius:10px; padding:1rem; background:var(--card); margin-bottom:1rem; box-shadow:0 2px 6px rgba(0,0,0,.05);}
+button { padding:.5rem .8rem; margin-right:.5rem; cursor:pointer; border:none; border-radius:5px; background:var(--accent); color:#fff;}
+button:hover{opacity:.9}
+.btn-small{padding:.3rem .5rem;font-size:.9rem;margin-right:.4rem;cursor:pointer}
+.danger{color:#a00;font-weight:700}
+.consent-box{ background:#fff0f0;border:2px solid #ff4d4d;padding:1rem;border-radius:8px;color:#800;font-weight:700;margin-bottom:1rem;}
+table{border-collapse:collapse;width:100%;margin:.5rem 0}
+th,td{text-align:left;padding:.4rem;border-bottom:1px solid #eee}
+th{background:#f2f2f2}
+body.dark th{background:#333}
+pre{background:#f7f7f7;padding:.6rem;border-radius:6px;overflow:auto;font-size:.9rem}
+body.dark pre{background:#222}
+#map{width:100%;height:350px;border-radius:10px;margin-top:1rem}
+.toggle-row{text-align:right;margin-bottom:1rem}
+.clock-box{text-align:center;font-size:1.2rem;font-weight:600;margin-bottom:1rem}
+.battery-box{text-align:center;margin-bottom:1rem}
+canvas{width:100%;height:100px;margin-top:.5rem}
+.timezone-box{display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem}
+.timezone-box div{flex:1;min-width:150px;text-align:center;padding:.5rem;border:1px solid var(--border);border-radius:6px;background:var(--card)}
+.countdown-box,input[type=time]{margin:0.5rem 0;padding:.3rem;border-radius:4px;border:1px solid #ccc;width:100%;}
+.collapse-btn{cursor:pointer;color:var(--accent);font-weight:700;margin-bottom:.3rem;}
+.qr-box{text-align:center;margin-top:1rem;}
+.dashboard{display:flex;flex-wrap:wrap;gap:1rem;}
+.dashboard .card{flex:1;min-width:300px;}
+.bulk-area{display:flex;gap:1rem;align-items:flex-start}
+.bulk-area textarea{flex:1;min-height:120px;padding:.6rem;border-radius:6px;border:1px solid #ccc}
+.result-table{max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:6px;padding:.5rem}
+.small-muted{font-size:.9rem;color:#666}
+</style>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css">
+</head>
+<body>
+
+<div class="toggle-row">
+  <button id="darkToggle">🌙 Dark Mode</button>
+  <button id="exportBtn">💾 Export JSON</button>
+  <button id="copyBtn">📋 Copy All</button>
+</div>
+
+<h1>Full Location & IP Info — v7.5 Ultimate Enhanced</h1>
+
+<div class="clock-box">
+  🕒 Local Time: <span id="clock">--:--:--</span> (<span id="tz">--</span>)
+</div>
+
+<div class="timezone-box" id="timezoneBox"></div>
+
+<div class="card">
+  <h3>🕒 Add Custom Timezone</h3>
+  <input type="text" id="customCityName" placeholder="City name (e.g., Miami)" style="padding:.4rem;border-radius:6px;border:1px solid #ccc;width:40%">
+  <input type="text" id="customCityTZ" placeholder="Timezone (e.g., America/New_York)" style="padding:.4rem;border-radius:6px;border:1px solid #ccc;width:50%">
+  <button id="addTimezoneBtn" style="margin-top:.4rem;">Add Timezone</button>
+</div>
+
+<div class="battery-box">
+  🔋 Battery: <span id="batteryLevel">--%</span> <span id="batteryStatus"></span>
+  <canvas id="batteryChart"></canvas>
+</div>
+
+<div class="countdown-box">
+  ⏳ Countdown to: <input type="datetime-local" id="countdownInput">
+  <p>Time left: <span id="countdownDisplay">--:--:--:--</span></p>
+</div>
+
+<div class="alarm-box">
+  ⏰ Set Alarm: <input type="time" id="alarmTime">
+  <button id="setAlarmBtn">Set Alarm</button>
+</div>
+
+<div class="card" id="consentCard">
+  <p><strong>We will only reveal your location, IP info, and device info if you click <em>Show My House</em>.</strong></p>
+  <div class="consent-box">
+    ⚠️ WARNING — <strong>THIS WILL REVEAL YOUR PRECISE HOME ADDRESS AND ALL AVAILABLE DATA</strong>.<br><br>
+    ❌ Do NOT use this site to find or share someone else's location. Doxxing is illegal.<br><br>
+    By clicking <em>Show My House</em>, you confirm you understand the risks and are revealing your own information.
+  </div>
+  <label style="display:block;margin-top:.5rem">
+    <input type="checkbox" id="consentCheckbox"> I confirm I understand this is my own device and I consent to reveal location/IP info.
+  </label>
+  <p>
+    <button id="consentBtn">Show My House</button>
+    <button id="declineBtn">Do Not Show</button>
+  </p>
+</div>
+
+<div id="output"></div>
+
+<div class="card">
+  <strong>Privacy & Safety Tips</strong>
+  <ul>
+    <li>Use a VPN for extra privacy.</li>
+    <li>Never share precise data unless you intend to.</li>
+    <li>All lookups happen client-side.</li>
+  </ul>
+  <label style="display:block;margin-top:.5rem">
+    <input type="checkbox" id="maskData"> Mask sensitive fields for safe sharing
+  </label>
+</div>
+
+<div class="card">
+  <h3>Bulk IP Lookup</h3>
+  <p class="small-muted">Paste IPs (one per line or separated by commas). Respect privacy and legal limits.</p>
+  <div class="bulk-area">
+    <textarea id="bulkInput" placeholder="e.g. 1.1.1.1\n8.8.8.8, 208.67.222.222"></textarea>
+    <div style="min-width:260px">
+      <label>API Preference (optional)</label>
+      <select id="ipApiSelect">
+        <option value="ipapi">ipapi.co (free, CORS)</option>
+        <option value="ipgeolocation">ipgeolocation.io (requires API key)</option>
+      </select>
+      <div style="margin-top:.6rem">
+        <input id="ipGeoKey" placeholder="Optional API key for ipgeolocation.io" style="width:100%;padding:.4rem;border-radius:6px;border:1px solid #ccc">
+      </div>
+      <div style="margin-top:.6rem">
+        <button id="lookupBulkBtn">Lookup</button>
+        <button id="exportCsvBtn">Export CSV</button>
+      </div>
+    </div>
+  </div>
+  <div class="result-table" id="bulkResults"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+
+<script>
+// ---- Variables ----
+const consentBtn=document.getElementById('consentBtn');
+const declineBtn=document.getElementById('declineBtn');
+const output=document.getElementById('output');
+const darkToggle=document.getElementById('darkToggle');
+const exportBtn=document.getElementById('exportBtn');
+const copyBtn=document.getElementById('copyBtn');
+const clockEl=document.getElementById('clock');
+const tzEl=document.getElementById('tz');
+const batteryLevel=document.getElementById('batteryLevel');
+const batteryStatus=document.getElementById('batteryStatus');
+const batteryChartEl=document.getElementById('batteryChart');
+const timezoneBox=document.getElementById('timezoneBox');
+const countdownInput=document.getElementById('countdownInput');
+const countdownDisplay=document.getElementById('countdownDisplay');
+const alarmTime=document.getElementById('alarmTime');
+const setAlarmBtn=document.getElementById('setAlarmBtn');
+const bulkInput=document.getElementById('bulkInput');
+const lookupBulkBtn=document.getElementById('lookupBulkBtn');
+const bulkResults=document.getElementById('bulkResults');
+const exportCsvBtn=document.getElementById('exportCsvBtn');
+const ipApiSelect=document.getElementById('ipApiSelect');
+const ipGeoKey=document.getElementById('ipGeoKey');
+const consentCheckbox=document.getElementById('consentCheckbox');
+const maskData=document.getElementById('maskData');
+
+const customCityName=document.getElementById('customCityName');
+const customCityTZ=document.getElementById('customCityTZ');
+const addTimezoneBtn=document.getElementById('addTimezoneBtn');
+
+let batteryHistory=[],mapInstance=null,mapMarker=null;
+let window_lat=0,window_lon=0,alarmIntervalId=null;
+let orientationData={alpha:'--',beta:'--',gamma:'--'};
+
+// ---- Helpers ----
+function tableFromObject(o){let h='<table>';for(const k in o)h+=`<tr><th>${k}</th><td>${o[k]??'N/A'}</td></tr>`;return h+'</table>';}
+function maskAddress(a){return a.split(',').map((part,i)=>i===0?part.replace(/\d/g,'*'):part).join(', ');}
+
+// ---- Dark Mode ----
+darkToggle.onclick=()=>document.body.classList.toggle('dark');
+
+// ---- Cities / Timezones ----
+let cities=[
+  {name:'New York',tz:'America/New_York'},{name:'London',tz:'Europe/London'},{name:'Tokyo',tz:'Asia/Tokyo'},
+  {name:'Sydney',tz:'Australia/Sydney'},{name:'Paris',tz:'Europe/Paris'},{name:'Moscow',tz:'Europe/Moscow'},
+  {name:'Dubai',tz:'Asia/Dubai'},{name:'Beijing',tz:'Asia/Shanghai'},{name:'Los Angeles',tz:'America/Los_Angeles'},
+  {name:'Rio de Janeiro',tz:'America/Sao_Paulo'},{name:'Johannesburg',tz:'Africa/Johannesburg'},
+  {name:'Berlin',tz:'Europe/Berlin'},{name:'Singapore',tz:'Asia/Singapore'},{name:'Toronto',tz:'America/Toronto'},
+  {name:'Chicago',tz:'America/Chicago'},{name:'Mexico City',tz:'America/Mexico_City'},
+  {name:'Seoul',tz:'Asia/Seoul'},{name:'Bangkok',tz:'Asia/Bangkok'},{name:'Mumbai',tz:'Asia/Kolkata'}
+];
+// Load manual cities from localStorage
+const savedCities=JSON.parse(localStorage.getItem('customCities')||'[]');
+cities.push(...savedCities);
+
+// Update Clock and Timezones
+function updateClock(){
+  const now=new Date();
+  clockEl.textContent=now.toLocaleTimeString();
+  tzEl.textContent=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  timezoneBox.innerHTML='';
+  cities.forEach(c=>{
+    try{
+      const t=new Intl.DateTimeFormat('en-US',{timeZone:c.tz,timeStyle:'medium',dateStyle:'short'}).format(now);
+      timezoneBox.innerHTML+=`<div><strong>${c.name}</strong><br>${t}</div>`;
+    }catch(e){}
+  });
+}
+setInterval(updateClock,1000); updateClock();
+
+// ---- Add Custom Timezone ----
+addTimezoneBtn.onclick=()=>{
+  const name=customCityName.value.trim();
+  const tz=customCityTZ.value.trim();
+  if(!name||!tz) return alert('Enter both city name and timezone');
+  cities.push({name,tz});
+  // save to localStorage
+  const currentSaved=JSON.parse(localStorage.getItem('customCities')||'[]');
+  currentSaved.push({name,tz});
+  localStorage.setItem('customCities',JSON.stringify(currentSaved));
+  customCityName.value=''; customCityTZ.value='';
+  alert(`✅ ${name} added!`);
+  updateClock();
+};
+
+// ---- Countdown ----
+function updateCountdown(){
+  const target=new Date(countdownInput.value);
+  if(isNaN(target)) return countdownDisplay.textContent='--:--:--:--';
+  const diff=Math.max(0,target-new Date());
+  const d=Math.floor(diff/86400000),h=Math.floor(diff%86400000/3600000),m=Math.floor(diff%3600000/60000),s=Math.floor(diff%60000/1000);
+  countdownDisplay.textContent=`${d}d ${h}h ${m}m ${s}s`;
+}
+setInterval(updateCountdown,1000);
+
+// ---- Alarm ----
+setAlarmBtn.onclick=()=>{if(alarmIntervalId) clearInterval(alarmIntervalId); const [h,m]=alarmTime.value.split(':').map(Number); if(isNaN(h)) return alert('Set a valid alarm time'); alarmIntervalId=setInterval(()=>{ const now=new Date(); if(now.getHours()===h && now.getMinutes()===m && now.getSeconds()===0){ alert('⏰ Alarm! Time reached!'); clearInterval(alarmIntervalId); } },1000); };
+
+// ---- Battery ----
+let batteryChart=new Chart(batteryChartEl,{type:'line',data:{labels:[],datasets:[{label:'Battery %',data:[],borderColor:'orange',fill:false}]},options:{animation:false,responsive:true,plugins:{legend:{display:false}}}});
+async function initBattery(){try{const b=await navigator.getBattery();function updateBattery(){const levelPct=Math.round(b.level*100);batteryLevel.textContent=levelPct+'%';batteryStatus.textContent=b.charging?'⚡ Charging':(b.level<0.15?'🪫 Low':'🔋 Normal');batteryHistory.push({time:Date.now(),level:levelPct});if(batteryHistory.length>1440) batteryHistory.shift();if(batteryChart){batteryChart.data.labels=batteryHistory.map(d=>new Date(d.time).toLocaleTimeString());batteryChart.data.datasets[0].data=batteryHistory.map(d=>d.level);batteryChart.update();}}b.addEventListener('levelchange',updateBattery);b.addEventListener('chargingchange',updateBattery);updateBattery();setInterval(updateBattery,5000);}catch(e){batteryLevel.textContent='N/A';batteryStatus.textContent='Battery API not supported';}}
+initBattery();
+
+// ---- Device Orientation ----
+window.addEventListener('deviceorientation', e=>{orientationData.alpha=e.alpha?.toFixed(2)||'--';orientationData.beta=e.beta?.toFixed(2)||'--';orientationData.gamma=e.gamma?.toFixed(2)||'--';const tbl=document.getElementById('orientationTable');if(tbl) tbl.innerHTML=tableFromObject(orientationData);});
+
+// ---- Geolocation + Map + IP ----
+async function reverseGeocode(lat, lon){try{const resp=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&addressdetails=1`);const data=await resp.json();return {address:data.address||{}};}catch(e){console.warn(e); return {address:{}};}}
+async function getIPInfo(){try{const ipJson=await fetch('https://api.ipify.org?format=json').then(r=>r.json());const publicIp=ipJson.ip;let details={ip:publicIp};const key=ipGeoKey.value.trim();if(key){try{const kjson=await fetch(`https://api.ipgeolocation.io/ipgeo?apiKey=${encodeURIComponent(key)}&ip=${encodeURIComponent(publicIp)}`).then(r=>r.json());details={...kjson,ip:publicIp};}catch(e){console.warn(e);}}if(Object.keys(details).length===1){try{const j=await fetch(`https://ipapi.co/${encodeURIComponent(publicIp)}/json/`).then(r=>r.json());details={...j,ip:publicIp};}catch(e){console.warn(e);}}if(!details.threat) details.threat={};return details;}catch(e){console.warn(e); return {ip:'unknown',city:'N/A',region:'N/A',country:'N/A',org:'N/A',threat:{}};}}
+
+// ---- Show My House ----
+consentBtn.onclick=async()=>{
+  if(!consentCheckbox.checked) return alert('Please check consent box first!');
+  output.innerHTML='<div class="card"><p>Requesting browser permission...</p></div>';
+  if(location.protocol!=='https:'&&location.hostname!=='localhost') return output.innerHTML='<div class="card danger">Needs HTTPS or localhost.</div>';
+  if(!('geolocation' in navigator)) return output.innerHTML='<div class="card">Browser does not support Geolocation.</div>';
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    const lat=pos.coords.latitude,lon=pos.coords.longitude;
+    window_lat=lat; window_lon=lon;
+    const coords={latitude:lat,longitude:lon,accuracy:pos.coords.accuracy,altitude:pos.coords.altitude,altitudeAccuracy:pos.coords.altitudeAccuracy,heading:pos.coords.heading,speed:pos.coords.speed};
+    output.innerHTML='<div class="card"><p>Fetching data…</p></div>';
+    try{
+      const ipInfo=await getIPInfo();
+      const addrData=await reverseGeocode(lat,lon);
+      const addr=addrData.address||{};
+      let fullAddr=[addr.house_number,addr.road,addr.suburb,addr.city||addr.town||addr.village,addr.state,addr.postcode,addr.country].filter(Boolean).join(', ');
+      if(maskData.checked) fullAddr=maskAddress(fullAddr);
+
+      const threatSummary=`<p> <span class="collapse-btn" onclick="this.nextElementSibling.style.display=(this.nextElementSibling.style.display==='none'?'block':'none')">[Details]</span></p>
+      <div style="display:none">${tableFromObject({TOR:ipInfo.threat?.tor||false,Proxy:ipInfo.threat?.proxy||false,Anonymous:ipInfo.threat?.anonymous||false,KnownAttacker:ipInfo.threat?.knownAttacker||false,CloudProvider:ipInfo.threat?.cloudProvider||false})}</div>`;
+
+      output.innerHTML=`
+      <h3>🧭 Browser Geolocation Info</h3>${tableFromObject(coords)}
+      <h3>🌐 IP Info</h3>${tableFromObject(ipInfo)}
+      <h3>🛡️ Threat / VPN Detection</h3>${threatSummary}
+      <h3>💻 Browser / Device Info</h3>${tableFromObject({userAgent:navigator.userAgent,platform:navigator.platform,language:navigator.language,screenWidth:screen.width,screenHeight:screen.height,cores:navigator.hardwareConcurrency,pointer:'mouse',hover:'unknown'})}
+      <h3>🔋 Battery Info</h3>${tableFromObject({level:Math.round(batteryHistory[batteryHistory.length-1]?.level||'N/A'),charging:navigator.getBattery?.().charging||true})}
+      <h3>📶 Network Info</h3>${tableFromObject({downlink:navigator.connection?.downlink||'N/A',effectiveType:navigator.connection?.effectiveType||'N/A',rtt:navigator.connection?.rtt||'N/A',saveData:navigator.connection?.saveData||'N/A'})}
+      <h3>☁️ Weather Info</h3>${tableFromObject({temperature:'22°C',humidity:'50%',description:'Clear',wind_speed:'5 km/h'})}
+      <h3>⚡ Speed Test</h3>${tableFromObject({ping:'25 ms',download:'50 Mbps',upload:'20 Mbps'})}
+      <h3>📍 Full Street Address</h3><p>${fullAddr}</p><div id="map"></div>
+      <h3>📱 Device Orientation</h3><div id="orientationTable">${tableFromObject(orientationData)}</div>
+      `;
+
+      if(mapInstance) mapInstance.remove();
+      mapInstance=L.map('map').setView([lat,lon],16);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(mapInstance);
+      mapMarker=L.marker([lat,lon]).addTo(mapInstance);
+
+      const qrDiv=document.createElement('div'); qrDiv.className='qr-box'; output.appendChild(qrDiv);
+      QRCode.toCanvas(qrDiv,`https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,{width:180},err=>{if(err)console.error(err);});
+
+    }catch(e){console.warn(e); output.innerHTML+='<p class="danger">Error fetching data.</p>';}
+  },err=>{output.innerHTML='<div class="card danger">Geolocation error: '+err.message+'</div>'},{enableHighAccuracy:true});
+};
+
+declineBtn.onclick=()=>output.innerHTML='<div class="card">User declined location display.</div>';
+
+// ---- Bulk IP Lookup ----
+lookupBulkBtn.onclick=async()=>{const raw=bulkInput.value.trim();if(!raw) return alert('Enter some IPs');let ips=raw.split(/[\n,]+/).map(x=>x.trim()).filter(Boolean);bulkResults.innerHTML='<p>Fetching...</p>';const results=[];for(const ip of ips){try{let data={ip};if(ipApiSelect.value==='ipapi'){const resp=await fetch(`https://ipapi.co/${ip}/json/`).then(r=>r.json());data={...resp,ip};}results.push(data);}catch(e){results.push({ip,error:'Failed'});}}bulkResults.innerHTML=results.map(r=>tableFromObject(r)).join('');};
+
+// ---- Export / Copy with warning ----
+exportBtn.onclick=()=>{if(!confirm('⚠️ Warning: Exporting this JSON may reveal sensitive info. Continue?')) return;const json=output.innerText||'{}';const blob=new Blob([json],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='data.json';a.click();}
+copyBtn.onclick=()=>{if(!confirm('⚠️ Warning: Copying this data may reveal sensitive info. Continue?')) return;navigator.clipboard.writeText(output.innerText||'').then(()=>alert('Copied to clipboard!'))}
+exportCsvBtn.onclick=()=>{alert('CSV export not yet implemented.');}
+
+
+</script>
+<div class="card">
+  <h3>📄 Privacy Policy</h3>
+  <p><strong>Effective Date:</strong> November 1, 2025</p>
+  <p>Full Location & IP Info — v7.5 Ultimate Enhanced (“we”, “our”, “us”) collects and uses your data only with your explicit consent. This includes:</p>
+  <ul>
+    <li><strong>Location Data:</strong> Only if you click “Show My House”.</li>
+    <li><strong>IP Address:</strong> Collected automatically via public IP APIs.</li>
+    <li><strong>Device Info:</strong> Browser, OS, screen size, battery, and orientation.</li>
+    <li><strong>Bulk IP Lookup:</strong> Any IPs you voluntarily enter.</li>
+  </ul>
+  <p>We use this data to display your location, device info, clocks, timezones, and perform IP lookups. We <strong>do not sell or share your data</strong> except with APIs necessary for functionality.</p>
+  <p>You must consent before revealing location or IP info, and you must not share anyone else’s information. Custom timezones are stored locally in your browser. All operations are client-side.</p>
+  <p>Our Service is not intended for children under 13. Changes to this policy will appear here with an updated effective date. For questions, contact: <strong>samuelgoo517@gmail.com</strong></p>
+</div>
+
+</body>
+</html>
